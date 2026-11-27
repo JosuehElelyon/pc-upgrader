@@ -1,6 +1,11 @@
 # PC Upgrader
 
-Scanner visual de hardware e guia inteligente de upgrades para Windows — construído nos mesmos moldes operantes do **Ilha Dinâmica** (Tauri 2 + Rust + Vue 3 + GitHub Actions + Instalador NSIS).
+Scanner visual de hardware e guia inteligente de upgrades para Windows — construído com **Tauri 2 + Rust + Vue 3 + TypeScript**.
+
+## Download (Windows 10 / 11 — 64 bits)
+
+- **Download direto da última versão:** [Baixar PC-Upgrader-Setup-x64.exe](https://github.com/JosuehElelyon/pc-upgrader/releases/latest/download/PC-Upgrader-Setup-x64.exe)
+- **Todas as versões:** [Ver Releases no GitHub](https://github.com/JosuehElelyon/pc-upgrader/releases)
 
 ## Funcionalidades
 
@@ -20,10 +25,9 @@ npm install
 npm run dev
 ```
 
-## Validação & Release (Instalador `.exe`)
+## Validação & Nova Release
 
 ```bash
 npm run validate
-npm run build
 npm run release 1.0.1
 ```

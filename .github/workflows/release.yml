@@ -1,4 +1,4 @@
-name: Release
+name: Release — Instalador Windows (.exe)
 
 on:
   push:
@@ -12,19 +12,20 @@ permissions:
 
 jobs:
   windows:
+    name: Build & Publicar Instalador Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Versão já publicada?
+      - name: Ler versão atual
         id: ver
         shell: bash
         run: |
           V=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          echo "Versão: $V"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" != "tag" ] && \
              git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
-            echo "v$V já existe — nada a fazer."
+            echo "v$V já publicada — pulando build."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
             echo "skip=false" >> "$GITHUB_OUTPUT"
@@ -47,15 +48,44 @@ jobs:
       - run: npm ci
         if: steps.ver.outputs.skip != 'true'
 
-      - uses: tauri-apps/tauri-action@v0
+      - name: Compilar Instalador NSIS (Tauri Build)
         if: steps.ver.outputs.skip != 'true'
+        run: npm run build
+
+      - name: Preparar executável com nome amigável
+        if: steps.ver.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem -Path "src-tauri\target\release\bundle\nsis" -Filter "*-setup.exe" | Select-Object -First 1
+          if (-not $setup) { throw "Instalador NSIS não encontrado." }
+          New-Item -ItemType Directory -Force -Path "release-assets" | Out-Null
+          Copy-Item $setup.FullName "release-assets\PC-Upgrader-Setup-x64.exe"
+          Copy-Item $setup.FullName "release-assets\PC-Upgrader-v${{ steps.ver.outputs.version }}-x64-setup.exe"
+
+      - name: Publicar Artifact no Workflow
+        if: steps.ver.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PC-Upgrader-Windows-Installer-v${{ steps.ver.outputs.version }}
+          path: release-assets/*.exe
+
+      - name: Publicar GitHub Release (Download Público)
+        if: steps.ver.outputs.skip != 'true'
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tauriScript: npm run tauri
-          tagName: v__VERSION__
-          releaseName: 'PC Upgrader v__VERSION__'
-          releaseBody: |
-            Baixe e execute o instalador **PC Upgrader_..._x64-setup.exe** abaixo para instalar no Windows.
-          releaseDraft: false
-          prerelease: false
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: PC Upgrader v${{ steps.ver.outputs.version }}
+          make_latest: true
+          files: |
+            release-assets/PC-Upgrader-Setup-x64.exe
+            release-assets/PC-Upgrader-v${{ steps.ver.outputs.version }}-x64-setup.exe
+          body: |
+            ## Download do Instalador Windows (x64)
+
+            Clique em **`PC-Upgrader-Setup-x64.exe`** abaixo para baixar e instalar o **PC Upgrader** no seu computador.
+
+            - Instalador em Português (BR)
+            - Não precisa de privilégios de administrador (instalação por usuário)
+            - Escaneia automaticamente Placa-Mãe, CPU, Memória RAM, GPU e SSD/HD
