@@ -77,7 +77,7 @@ const toggleStep = (num: number) => {
 .modal-head h2 {
   margin: 0 0 6px;
   font-size: 20px;
-  color: var(--cyan);
+  color: var(--text-primary);
 }
 
 .guide-meta {
@@ -120,12 +120,12 @@ const toggleStep = (num: number) => {
 }
 
 .tools-block {
-  background: var(--cyan-soft);
-  border: 1px solid rgba(0, 229, 255, 0.3);
+  background: var(--accent-soft);
+  border: 1px solid rgba(56, 189, 248, 0.3);
 }
 
 .tools-block h3 {
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 .steps-wrap h3 {
@@ -147,7 +147,7 @@ const toggleStep = (num: number) => {
 }
 
 .step-item:hover {
-  border-color: var(--cyan);
+  border-color: var(--accent);
 }
 
 .step-item.done {
@@ -159,9 +159,9 @@ const toggleStep = (num: number) => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--cyan-soft);
-  border: 1px solid var(--cyan);
-  color: var(--cyan);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;

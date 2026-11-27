@@ -115,7 +115,7 @@ async function handleAsk() {
 
 .modal-head h2 {
   margin: 0;
-  color: var(--cyan);
+  color: var(--text-primary);
 }
 
 .sub {

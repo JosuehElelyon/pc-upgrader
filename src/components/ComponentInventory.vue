@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HardwareArt from './HardwareArt.vue'
 import type { ComponentCategory, HardwareProfile, UpgradeabilityStatus } from '../types/hardware'
 
 defineProps<{
@@ -26,15 +27,21 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 <template>
   <section class="inventory-grid">
     <article class="card hw-card">
-      <div class="hw-card-head">
-        <h3>Memória RAM</h3>
+      <div class="hw-card-top">
+        <div class="hw-title-group">
+          <HardwareArt kind="ram" size="sm" />
+          <div>
+            <h3>Memória RAM</h3>
+            <span class="sub-label">{{ profile.ram.generation }} · {{ profile.ram.form_factor }}</span>
+          </div>
+        </div>
         <span class="badge" :class="`badge-${profile.ram.status}`">
           {{ statusLabel(profile.ram.status) }}
         </span>
       </div>
 
       <div class="hw-main-value">
-        {{ profile.ram.total_gb }} GB {{ profile.ram.generation }}
+        {{ profile.ram.total_gb }} GB
         <span class="muted">({{ profile.ram.active_speed_mhz }} MHz · {{ profile.ram.channel_mode }})</span>
       </div>
 
@@ -58,20 +65,26 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 
       <div v-if="profile.ram.sticks.length" class="stick-details">
         <div v-for="(stick, idx) in profile.ram.sticks" :key="idx" class="stick-line">
-          <span>{{ stick.slot }}: {{ stick.manufacturer }}</span>
+          <span>{{ stick.slot }} · {{ stick.manufacturer }}</span>
           <code v-if="stick.part_number">{{ stick.part_number }}</code>
         </div>
       </div>
 
       <p class="hw-note">{{ profile.ram.status_note }}</p>
       <button class="btn btn-ghost" @click="emit('focus-category', 'ram')">
-        Ver upgrades de RAM
+        Ver upgrades de RAM →
       </button>
     </article>
 
     <article class="card hw-card">
-      <div class="hw-card-head">
-        <h3>Placa de Vídeo (GPU)</h3>
+      <div class="hw-card-top">
+        <div class="hw-title-group">
+          <HardwareArt kind="gpu" size="sm" />
+          <div>
+            <h3>Placa de Vídeo</h3>
+            <span class="sub-label">Processamento Gráfico</span>
+          </div>
+        </div>
         <span class="badge" :class="`badge-${profile.gpus[0]?.status || 'trocavel'}`">
           {{ statusLabel(profile.gpus[0]?.status || 'trocavel') }}
         </span>
@@ -82,19 +95,25 @@ const statusLabel = (s: UpgradeabilityStatus) => {
         <div class="meta-row">
           <span>VRAM: {{ gpu.vram_gb }} GB</span>
           <span>Driver: {{ gpu.driver_version || 'N/A' }}</span>
-          <span>{{ gpu.is_integrated ? 'Vídeo Integrado' : 'Dedicada PCIe' }}</span>
+          <span>{{ gpu.is_integrated ? 'Integrada' : 'Dedicada PCIe' }}</span>
         </div>
         <p class="hw-note">{{ gpu.status_note }}</p>
       </div>
 
       <button class="btn btn-ghost" @click="emit('focus-category', 'gpu')">
-        Ver upgrades de GPU
+        Ver upgrades de GPU →
       </button>
     </article>
 
     <article class="card hw-card">
-      <div class="hw-card-head">
-        <h3>Processador (CPU)</h3>
+      <div class="hw-card-top">
+        <div class="hw-title-group">
+          <HardwareArt kind="cpu" size="sm" />
+          <div>
+            <h3>Processador</h3>
+            <span class="sub-label">Socket {{ profile.cpu.socket }}</span>
+          </div>
+        </div>
         <span class="badge" :class="`badge-${profile.cpu.status}`">
           {{ statusLabel(profile.cpu.status) }}
         </span>
@@ -102,20 +121,25 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 
       <div class="hw-main-value">{{ profile.cpu.name }}</div>
       <div class="meta-row">
-        <span>Socket: {{ profile.cpu.socket }}</span>
         <span>{{ profile.cpu.cores }} núcleos / {{ profile.cpu.threads }} threads</span>
         <span v-if="profile.cpu.max_clock_mhz">{{ (profile.cpu.max_clock_mhz / 1000).toFixed(2) }} GHz</span>
       </div>
 
       <p class="hw-note">{{ profile.cpu.status_note }}</p>
       <button class="btn btn-ghost" @click="emit('focus-category', 'cpu')">
-        Ver upgrades de CPU
+        Ver upgrades de CPU →
       </button>
     </article>
 
     <article class="card hw-card">
-      <div class="hw-card-head">
-        <h3>Armazenamento (SSD / HD)</h3>
+      <div class="hw-card-top">
+        <div class="hw-title-group">
+          <HardwareArt kind="storage" size="sm" />
+          <div>
+            <h3>Armazenamento</h3>
+            <span class="sub-label">SSDs e Discos</span>
+          </div>
+        </div>
         <span class="badge" :class="`badge-${profile.storage.status}`">
           {{ statusLabel(profile.storage.status) }}
         </span>
@@ -131,27 +155,30 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 
       <p class="hw-note">{{ profile.storage.status_note }}</p>
       <button class="btn btn-ghost" @click="emit('focus-category', 'storage')">
-        Ver upgrades de SSD
+        Ver upgrades de SSD →
       </button>
     </article>
 
     <article class="card hw-card hw-card-wide">
-      <div class="hw-card-head">
-        <h3>Placa-Mãe & Limites Físicos</h3>
+      <div class="hw-card-top">
+        <div class="hw-title-group">
+          <HardwareArt kind="motherboard" size="sm" />
+          <div>
+            <h3>Placa-Mãe & Limites Físicos</h3>
+            <span class="sub-label">{{ profile.motherboard.manufacturer }} {{ profile.motherboard.model }}</span>
+          </div>
+        </div>
         <span class="badge" :class="`badge-${profile.motherboard.status}`">
           {{ statusLabel(profile.motherboard.status) }}
         </span>
       </div>
 
-      <div class="hw-main-value">
-        {{ profile.motherboard.manufacturer }} {{ profile.motherboard.model }}
-      </div>
       <div class="meta-row">
-        <span>Socket: {{ profile.motherboard.socket }}</span>
-        <span>RAM: {{ profile.motherboard.memory_generation }} {{ profile.motherboard.memory_form_factor }}</span>
-        <span>Máx. RAM: {{ profile.motherboard.max_ram_gb }} GB</span>
-        <span>BIOS: {{ profile.motherboard.bios_version || 'N/A' }}</span>
-        <span>Suporte NVMe: {{ profile.motherboard.supports_nvme_likely ? 'Sim (provável)' : 'Verificar manual' }}</span>
+        <span>Socket: <strong>{{ profile.motherboard.socket }}</strong></span>
+        <span>RAM: <strong>{{ profile.motherboard.memory_generation }} {{ profile.motherboard.memory_form_factor }}</strong></span>
+        <span>Máx. RAM: <strong>{{ profile.motherboard.max_ram_gb }} GB</strong></span>
+        <span>BIOS: <strong>{{ profile.motherboard.bios_version || 'N/A' }}</strong></span>
+        <span>NVMe: <strong>{{ profile.motherboard.supports_nvme_likely ? 'Compatível (provável)' : 'Verificar manual' }}</strong></span>
       </div>
     </article>
   </section>
@@ -161,7 +188,7 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 .inventory-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 @media (max-width: 860px) {
@@ -173,24 +200,34 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 .hw-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .hw-card-wide {
   grid-column: 1 / -1;
 }
 
-.hw-card-head {
+.hw-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.hw-card-head h3 {
+.hw-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hw-title-group h3 {
   margin: 0;
   font-size: 16px;
-  color: var(--cyan);
+}
+
+.sub-label {
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .hw-main-value {
@@ -211,8 +248,8 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 }
 
 .slot-pill {
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 9px 10px;
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -221,13 +258,13 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 
 .slot-occupied {
   background: var(--emerald-soft);
-  border: 1px solid rgba(56, 239, 125, 0.45);
+  border: 1px solid rgba(52, 211, 153, 0.35);
   color: var(--emerald);
 }
 
 .slot-empty {
-  background: rgba(152, 174, 200, 0.08);
-  border: 1px dashed rgba(152, 174, 200, 0.4);
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed rgba(255, 255, 255, 0.2);
   color: var(--text-secondary);
 }
 
@@ -245,21 +282,25 @@ const statusLabel = (s: UpgradeabilityStatus) => {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
 }
 
 .stick-line code {
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 .meta-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 10px 18px;
   font-size: 13px;
   color: var(--text-secondary);
+}
+
+.meta-row strong {
+  color: var(--text-primary);
 }
 
 .hw-note {
@@ -271,6 +312,6 @@ const statusLabel = (s: UpgradeabilityStatus) => {
 .gpu-entry {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 </style>

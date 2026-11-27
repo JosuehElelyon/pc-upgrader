@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import HardwareArt from './HardwareArt.vue'
 import { openExternalUrl, searchMarket } from '../services/tauriBridge'
 import type {
   ComponentCategory,
@@ -89,17 +90,20 @@ async function openUrl(url: string) {
     <div class="rec-list">
       <article v-for="rec in filtered" :key="rec.id" class="card rec-card">
         <div class="rec-top">
-          <div>
-            <div class="rec-badges">
-              <span class="badge" :class="`badge-${rec.priority}`">
-                Prioridade {{ rec.priority }}
-              </span>
-              <span class="badge badge-trocavel">
-                {{ rec.action_kind === 'add_module' || rec.action_kind === 'add_drive' ? 'Expansão' : 'Substituição' }}
-              </span>
+          <div class="rec-lead">
+            <HardwareArt :kind="rec.category" size="sm" />
+            <div>
+              <div class="rec-badges">
+                <span class="badge" :class="`badge-${rec.priority}`">
+                  Prioridade {{ rec.priority }}
+                </span>
+                <span class="badge badge-trocavel">
+                  {{ rec.action_kind === 'add_module' || rec.action_kind === 'add_drive' ? 'Expansão' : 'Substituição' }}
+                </span>
+              </div>
+              <h3>{{ rec.title }}</h3>
+              <p class="rec-sub">{{ rec.subtitle }}</p>
             </div>
-            <h3>{{ rec.title }}</h3>
-            <p class="rec-sub">{{ rec.subtitle }}</p>
           </div>
           <div class="price-box">
             <span class="price-label">Faixa estimada</span>
@@ -126,7 +130,7 @@ async function openUrl(url: string) {
 
         <div class="rec-actions">
           <button
-            class="btn btn-primary"
+            class="btn btn-accent"
             :disabled="loadingIds[rec.id]"
             @click="fetchLiveOffers(rec)"
           >
@@ -139,7 +143,7 @@ async function openUrl(url: string) {
         </div>
 
         <div class="store-links">
-          <span class="mini-label">Pesquisar direto nas lojas:</span>
+          <span class="mini-label">Pesquisar direto nas lojas</span>
           <div class="store-buttons">
             <button
               v-for="link in rec.store_links"
@@ -184,7 +188,7 @@ async function openUrl(url: string) {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .filter-pills {
@@ -194,31 +198,32 @@ async function openUrl(url: string) {
 }
 
 .pill {
-  padding: 7px 14px;
+  padding: 7px 16px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: rgba(13, 21, 38, 0.7);
+  background: var(--surface-glass);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
+  transition: all 0.16s ease;
 }
 
 .pill.active {
-  background: var(--cyan-soft);
-  color: var(--cyan);
-  border-color: var(--cyan);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(56, 189, 248, 0.45);
 }
 
 .rec-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .rec-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .rec-top {
@@ -226,6 +231,12 @@ async function openUrl(url: string) {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+.rec-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
 }
 
 .rec-badges {
@@ -237,6 +248,7 @@ async function openUrl(url: string) {
 .rec-top h3 {
   margin: 0;
   font-size: 18px;
+  letter-spacing: -0.2px;
 }
 
 .rec-sub {
@@ -265,7 +277,7 @@ async function openUrl(url: string) {
 
 .gain-tag {
   font-size: 12px;
-  color: var(--cyan);
+  color: var(--accent);
 }
 
 .compare-strip {
@@ -273,9 +285,9 @@ async function openUrl(url: string) {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(6, 10, 20, 0.65);
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
   border: 1px solid var(--border-subtle);
 }
 
@@ -297,9 +309,9 @@ async function openUrl(url: string) {
 }
 
 .arrow {
-  font-size: 20px;
-  color: var(--cyan);
-  font-weight: 800;
+  font-size: 18px;
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .compat-list {
@@ -310,7 +322,7 @@ async function openUrl(url: string) {
 }
 
 .compat-list li {
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .rec-actions {
@@ -332,18 +344,19 @@ async function openUrl(url: string) {
 }
 
 .store-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
   border: 1px solid var(--border-subtle);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.03);
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;
+  transition: all 0.15s ease;
 }
 
 .store-btn:hover {
-  border-color: var(--cyan);
-  color: var(--cyan);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .live-error {
@@ -355,29 +368,30 @@ async function openUrl(url: string) {
 .live-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .offer-card {
   display: flex;
   gap: 10px;
-  padding: 10px;
-  border-radius: 10px;
-  background: rgba(6, 10, 20, 0.8);
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--border-subtle);
   cursor: pointer;
-  transition: border-color 0.16s ease;
+  transition: border-color 0.16s ease, transform 0.16s ease;
 }
 
 .offer-card:hover {
   border-color: var(--emerald);
+  transform: translateY(-2px);
 }
 
 .offer-thumb {
   width: 56px;
   height: 56px;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #fff;
   flex-shrink: 0;
 }
@@ -412,7 +426,7 @@ async function openUrl(url: string) {
 }
 
 .free-ship {
-  color: var(--cyan);
+  color: var(--accent);
   font-weight: 700;
 }
 
