@@ -2,6 +2,7 @@ use hardware_core::{
     analyze_hardware, HardwareProfile, RawCpu, RawGpu, RawHardwareScan, RawMotherboard,
     RawRamStick, RawStorageDrive,
 };
+use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 use sysinfo::System;
@@ -21,6 +22,27 @@ pub struct ScanProgressEvent {
     pub detail: String,
 }
 
+fn deserialize_one_or_many<'de, D, T>(deserializer: D) -> Result<Vec<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany<T> {
+        Many(Vec<T>),
+        One(T),
+        Null,
+    }
+
+    match OneOrMany::<T>::deserialize(deserializer) {
+        Ok(OneOrMany::Many(v)) => Ok(v),
+        Ok(OneOrMany::One(v)) => Ok(vec![v]),
+        Ok(OneOrMany::Null) => Ok(Vec::new()),
+        Err(e) => Err(de::Error::custom(e)),
+    }
+}
+
 #[derive(Debug, Default, Deserialize)]
 struct PsScanPayload {
     #[serde(default)]
@@ -33,13 +55,13 @@ struct PsScanPayload {
     ram_slots: u32,
     #[serde(default)]
     max_ram_kb: u64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_one_or_many")]
     ram_sticks: Vec<PsRamStick>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_one_or_many")]
     gpus: Vec<PsGpu>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_one_or_many")]
     disks: Vec<PsDisk>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_one_or_many")]
     chassis_types: Vec<u32>,
     #[serde(default)]
     has_battery: bool,
@@ -151,27 +173,41 @@ $ram = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
     form_factor = [uint32]$_.FormFactor
   }
 })
+$regGpus = @(Get-ItemProperty -Path 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' -ErrorAction SilentlyContinue)
 $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object {
+  $gpuName = [string]$_.Name
   $vram = [uint64]$_.AdapterRAM
-  try {
-    $regVram = (Get-ItemProperty -Path 'HKLM:\SYSTEM\ControlSet001\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0*' -Name 'HardwareInformation.qwMemorySize' -ErrorAction SilentlyContinue | Where-Object { $_.PSObject.Properties['DriverDesc'].Value -eq $_.Name } | Select-Object -First 1).'HardwareInformation.qwMemorySize'
-    if ($regVram -and [uint64]$regVram -gt $vram) { $vram = [uint64]$regVram }
-  } catch {}
+  $match = $regGpus | Where-Object { $_.DriverDesc -eq $gpuName } | Select-Object -First 1
+  if ($match -and $match.'HardwareInformation.qwMemorySize') {
+    $q = [uint64]$match.'HardwareInformation.qwMemorySize'
+    if ($q -gt $vram) { $vram = $q }
+  }
   [PSCustomObject]@{
-    name = [string]$_.Name
+    name = $gpuName
     adapter_compatibility = [string]$_.AdapterCompatibility
     vram_bytes = $vram
     driver_version = [string]$_.DriverVersion
   }
 })
-$physDisks = @(Get-PhysicalDisk 2>$null)
+$physDisks = @(Get-CimInstance -Namespace root\Microsoft\Windows\Storage -ClassName MSFT_PhysicalDisk -ErrorAction SilentlyContinue)
 $disks = if ($physDisks.Count -gt 0) {
   @($physDisks | ForEach-Object {
+    $busName = switch ([int]$_.BusType) {
+      17 { 'NVMe' }
+      11 { 'SATA' }
+      7  { 'USB' }
+      default { [string]$_.BusType }
+    }
+    $mediaName = switch ([int]$_.MediaType) {
+      4 { 'SSD' }
+      3 { 'HDD' }
+      default { [string]$_.MediaType }
+    }
     [PSCustomObject]@{
       model = [string]$_.FriendlyName
-      interface_type = [string]$_.BusType
-      media_type = [string]$_.MediaType
-      bus_type = [string]$_.BusType
+      interface_type = $busName
+      media_type = $mediaName
+      bus_type = $busName
       size_bytes = [uint64]$_.Size
     }
   })
