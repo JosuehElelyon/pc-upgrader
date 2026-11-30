@@ -139,10 +139,15 @@ pub struct CpuInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RamStickInfo {
     pub slot: String,
+    pub bank_label: String,
+    pub device_locator: String,
     pub manufacturer: String,
+    pub commercial_name: String,
     pub part_number: String,
     pub capacity_gb: u32,
     pub speed_mhz: u32,
+    pub rated_speed_mhz: Option<u32>,
+    pub cas_latency: Option<u32>,
     pub generation: String,
     pub form_factor: String,
 }
@@ -157,6 +162,7 @@ pub struct RamSummary {
     pub total_slots: u32,
     pub used_slots: u32,
     pub free_slots: u32,
+    pub recommended_next_slot: Option<String>,
     pub sticks: Vec<RamStickInfo>,
     pub status: UpgradeabilityStatus,
     pub status_note: String,
@@ -181,6 +187,15 @@ pub struct StorageDriveInfo {
     pub capacity_gb: u32,
     pub is_hdd: bool,
     pub is_nvme: bool,
+    pub read_mb_s: u32,
+    pub write_mb_s: u32,
+    pub pcie_gen: String,
+    pub tier_label: String,
+    pub strengths: Vec<String>,
+    pub weaknesses: Vec<String>,
+    pub reference_read_mb_s: u32,
+    pub reference_write_mb_s: u32,
+    pub reference_label: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

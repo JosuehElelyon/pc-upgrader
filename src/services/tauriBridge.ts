@@ -52,13 +52,19 @@ const MOCK_PROFILE: HardwareProfile = {
     total_slots: 4,
     used_slots: 1,
     free_slots: 3,
+    recommended_next_slot: 'Slot B2 (4º slot a partir do processador)',
     sticks: [
       {
-        slot: 'DIMM_A2',
+        slot: 'BANK 1 · DIMM_A2',
+        bank_label: 'BANK 1',
+        device_locator: 'DIMM_A2',
         manufacturer: 'Kingston',
+        commercial_name: 'Kingston Fury Beast 8GB DDR4 3200MHz CL16 (DIMM)',
         part_number: 'KF432C16BB/8',
         capacity_gb: 8,
         speed_mhz: 3200,
+        rated_speed_mhz: 3200,
+        cas_latency: 16,
         generation: 'DDR4',
         form_factor: 'DIMM'
       }
@@ -89,7 +95,16 @@ const MOCK_PROFILE: HardwareProfile = {
         kind: 'HD Mecânico (HDD)',
         capacity_gb: 1000,
         is_hdd: true,
-        is_nvme: false
+        is_nvme: false,
+        read_mb_s: 150,
+        write_mb_s: 130,
+        pcie_gen: 'SATA HDD',
+        tier_label: 'Disco Mecânico (Lento)',
+        strengths: ['Bom custo por GB para arquivos frios.'],
+        weaknesses: ['Leitura (~150 MB/s) e escrita (~130 MB/s) muito abaixo de um SSD NVMe.'],
+        reference_read_mb_s: 7300,
+        reference_write_mb_s: 6600,
+        reference_label: 'NVMe PCIe 4.0 Topo (SN850X / 990 PRO)'
       }
     ],
     status: 'trocavel',

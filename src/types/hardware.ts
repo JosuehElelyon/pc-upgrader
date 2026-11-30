@@ -33,10 +33,15 @@ export interface CpuInfo {
 
 export interface RamStickInfo {
   slot: string
+  bank_label: string
+  device_locator: string
   manufacturer: string
+  commercial_name: string
   part_number: string
   capacity_gb: number
   speed_mhz: number
+  rated_speed_mhz?: number | null
+  cas_latency?: number | null
   generation: string
   form_factor: string
 }
@@ -50,6 +55,7 @@ export interface RamSummary {
   total_slots: number
   used_slots: number
   free_slots: number
+  recommended_next_slot?: string | null
   sticks: RamStickInfo[]
   status: UpgradeabilityStatus
   status_note: string
@@ -72,6 +78,15 @@ export interface StorageDriveInfo {
   capacity_gb: number
   is_hdd: boolean
   is_nvme: boolean
+  read_mb_s: number
+  write_mb_s: number
+  pcie_gen: string
+  tier_label: string
+  strengths: string[]
+  weaknesses: string[]
+  reference_read_mb_s: number
+  reference_write_mb_s: number
+  reference_label: string
 }
 
 export interface StorageSummary {

@@ -1,6 +1,20 @@
 use crate::domain::*;
 use crate::guides;
 
+pub fn format_storage_gb(gb: u32) -> String {
+    if gb >= 1000 {
+        let tb = (gb as f64) / 1000.0;
+        let rounded_tenth = (tb * 10.0).round() / 10.0;
+        if (rounded_tenth - rounded_tenth.round()).abs() < 0.05 {
+            format!("{} TB", rounded_tenth.round() as u32)
+        } else {
+            format!("{:.1} TB", rounded_tenth).replace('.', ",")
+        }
+    } else {
+        format!("{} GB", gb)
+    }
+}
+
 pub fn encode_query(input: &str) -> String {
     let mut out = String::with_capacity(input.len() * 2);
     for b in input.bytes() {
@@ -248,19 +262,32 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             let cap_gb = ((s.capacity_bytes as f64) / 1_073_741_824.0).round().max(1.0) as u32;
             let gen = detect_ram_generation(s.smbios_memory_type, s.speed_mhz);
             let ff = detect_ram_form_factor(s.form_factor_code, &form_factor);
-            let slot_name = if !s.device_locator.trim().is_empty() {
-                s.device_locator.trim().to_string()
-            } else if !s.bank_label.trim().is_empty() {
-                s.bank_label.trim().to_string()
-            } else {
-                format!("Slot {}", idx + 1)
-            };
+            let slot_name = crate::ram_decoder::format_slot_location(
+                &s.bank_label,
+                &s.device_locator,
+                idx,
+            );
+            let mfg = clean_manufacturer(&s.manufacturer);
+            let pn = s.part_number.trim().to_string();
+            let decoded = crate::ram_decoder::decode_ram_stick(
+                &mfg,
+                &pn,
+                cap_gb,
+                &gen,
+                s.speed_mhz,
+                &ff,
+            );
             RamStickInfo {
                 slot: slot_name,
-                manufacturer: clean_manufacturer(&s.manufacturer),
-                part_number: s.part_number.trim().to_string(),
+                bank_label: s.bank_label.trim().to_string(),
+                device_locator: s.device_locator.trim().to_string(),
+                manufacturer: decoded.brand,
+                commercial_name: decoded.commercial_name,
+                part_number: pn,
                 capacity_gb: cap_gb,
                 speed_mhz: s.speed_mhz,
+                rated_speed_mhz: decoded.rated_mhz,
+                cas_latency: decoded.cas_latency,
                 generation: gen,
                 form_factor: ff,
             }
@@ -394,6 +421,8 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
         status_note: cpu_note,
     };
 
+    let recommended_next_slot = crate::ram_decoder::suggest_dual_channel_slot(&sticks, total_slots);
+
     let ram = RamSummary {
         total_gb: total_ram_gb,
         generation: ram_gen.clone(),
@@ -403,6 +432,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
         total_slots,
         used_slots,
         free_slots,
+        recommended_next_slot: recommended_next_slot.clone(),
         sticks: sticks.clone(),
         status: ram_status,
         status_note: ram_note,
@@ -470,12 +500,27 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             } else {
                 "SSD SATA".to_string()
             };
+            let perf = crate::storage_perf::evaluate_drive(
+                d.model.trim(),
+                is_nvme,
+                is_hdd,
+                supports_nvme_likely,
+            );
             StorageDriveInfo {
                 model: d.model.trim().to_string(),
                 kind,
                 capacity_gb: cap_gb,
                 is_hdd,
                 is_nvme,
+                read_mb_s: perf.read_mb_s,
+                write_mb_s: perf.write_mb_s,
+                pcie_gen: perf.pcie_gen,
+                tier_label: perf.tier_label,
+                strengths: perf.strengths,
+                weaknesses: perf.weaknesses,
+                reference_read_mb_s: perf.reference_read_mb_s,
+                reference_write_mb_s: perf.reference_write_mb_s,
+                reference_label: perf.reference_label,
             }
         })
         .collect();
@@ -498,12 +543,12 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
     } else if total_storage_gb < 600 {
         (
             UpgradeabilityStatus::Expansivel,
-            format!("Espaço total de {} GB — recomendado expandir com SSD de 1 TB.", total_storage_gb),
+            format!("Espaço total de {} — recomendado expandir com SSD de 1 TB.", format_storage_gb(total_storage_gb)),
         )
     } else {
         (
             UpgradeabilityStatus::Otimo,
-            format!("{} GB em armazenamento rápido.", total_storage_gb),
+            format!("{} em armazenamento rápido.", format_storage_gb(total_storage_gb)),
         )
     };
 
@@ -524,21 +569,46 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
     if !ram_gen.starts_with("LP") {
         if free_slots > 0 && used_slots == 1 {
             let stick = &sticks[0];
-            let target = format!(
-                "Memória RAM {}GB {} {}MHz {}",
-                stick.capacity_gb, stick.generation, active_speed_mhz, stick.form_factor
+            let decoded = crate::ram_decoder::decode_ram_stick(
+                &stick.manufacturer,
+                &stick.part_number,
+                stick.capacity_gb,
+                &stick.generation,
+                stick.speed_mhz,
+                &stick.form_factor,
             );
+            let target = if !stick.part_number.is_empty() {
+                format!("{} — Código: {}", stick.commercial_name, stick.part_number)
+            } else {
+                stick.commercial_name.clone()
+            };
             let mut notes = vec![
-                format!("Você tem {} slot(s) livre(s) na placa-mãe.", free_slots),
                 format!(
-                    "Mantém o padrão exato atual: {} {} a {} MHz.",
-                    stick.generation, stick.form_factor, active_speed_mhz
+                    "Pente atual detectado: {} instalado no slot {}.",
+                    stick.commercial_name, stick.slot
                 ),
-                "Ativa o Dual Channel automaticamente, aumentando FPS em jogos e fluidez geral.".to_string(),
             ];
+            if let Some(ref next_slot) = recommended_next_slot {
+                notes.push(format!(
+                    "Onde encaixar o novo pente: {} (ativa Dual Channel).",
+                    next_slot
+                ));
+            }
+            if let Some(rated) = stick.rated_speed_mhz {
+                if rated > stick.speed_mhz {
+                    notes.push(format!(
+                        "Dica BIOS: seu pente suporta {} MHz, mas está rodando a {} MHz — ative EXPO/XMP na BIOS.",
+                        rated, stick.speed_mhz
+                    ));
+                }
+            }
+            notes.push(format!(
+                "Você tem {} slot(s) livre(s) na placa-mãe ({} {}).",
+                free_slots, stick.generation, stick.form_factor
+            ));
             if !stick.part_number.is_empty() {
                 notes.push(format!(
-                    "Part Number do seu pente atual: {} (se encontrar idêntico, a compatibilidade é 100%).",
+                    "Part Number exato: {} (comprar o mesmo modelo garante 100% de compatibilidade em Dual Channel).",
                     stick.part_number
                 ));
             }
@@ -547,14 +617,17 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                 category: ComponentCategory::Ram,
                 action_kind: UpgradeActionKind::AddModule,
                 priority: UpgradePriority::Alta,
-                title: format!("Adicionar +1 pente de {}GB (Ativar Dual Channel)", stick.capacity_gb),
-                subtitle: "Expansão sem precisar descartar sua memória atual".to_string(),
+                title: format!(
+                    "Adicionar +1 pente idêntico ({}GB {})",
+                    stick.capacity_gb, stick.manufacturer
+                ),
+                subtitle: "Mesma memória do seu PC — ativa Dual Channel sem desperdiçar o pente atual".to_string(),
                 current_summary: format!(
-                    "1x {}GB {} {}MHz (Single Channel — {} slot livre)",
-                    stick.capacity_gb, stick.generation, active_speed_mhz, free_slots
+                    "{} · Slot: {}",
+                    stick.commercial_name, stick.slot
                 ),
                 target_model: target.clone(),
-                search_query: format!("Memoria RAM {}GB {} {}", stick.capacity_gb, stick.generation, stick.form_factor),
+                search_query: decoded.exact_search_query.clone(),
                 exact_part_number: if stick.part_number.is_empty() {
                     None
                 } else {
@@ -563,16 +636,16 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                 compatibility_notes: notes,
                 estimated_gain: "+15% a +30% em jogos e multitarefa".to_string(),
                 estimated_price_brl: if stick.generation == "DDR5" {
-                    "R$ 240 – R$ 420".to_string()
+                    "R$ 320 – R$ 520".to_string()
                 } else {
                     "R$ 130 – R$ 230".to_string()
                 },
-                store_links: build_store_links(&target),
+                store_links: build_store_links(&decoded.exact_search_query),
                 install_guide: guides::ram_guide(&form_factor, true),
             });
             bottlenecks.push(format!(
-                "Memória RAM em Single Channel ({}GB) com {} slot livre.",
-                total_ram_gb, free_slots
+                "Memória RAM em Single Channel ({} no slot {}) com {} slot(s) livre(s).",
+                stick.commercial_name, stick.slot, free_slots
             ));
         } else if free_slots > 0 && total_ram_gb <= 16 {
             let add_size = sticks.first().map(|s| s.capacity_gb).unwrap_or(8);
@@ -665,7 +738,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                 "Instalar SSD SATA de 1TB para o Windows".to_string()
             },
             subtitle: "O upgrade com maior sensação imediata de velocidade no dia a dia".to_string(),
-            current_summary: format!("{} GB apenas em HDD", total_storage_gb),
+            current_summary: format!("{} apenas em HDD", format_storage_gb(total_storage_gb)),
             target_model: target.clone(),
             search_query: target.clone(),
             exact_part_number: None,
@@ -691,7 +764,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             priority: UpgradePriority::Media,
             title: "Adicionar SSD NVMe M.2 de 1TB".to_string(),
             subtitle: "Leitura até 6x mais rápida que SSD SATA tradicional".to_string(),
-            current_summary: format!("{} GB (SSD SATA sem NVMe)", total_storage_gb),
+            current_summary: format!("{} (SSD SATA sem NVMe)", format_storage_gb(total_storage_gb)),
             target_model: target.clone(),
             search_query: "SSD 1TB NVMe M.2 2280".to_string(),
             exact_part_number: None,
@@ -713,7 +786,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             priority: UpgradePriority::Media,
             title: "Expandir armazenamento com +1TB NVMe".to_string(),
             subtitle: "Mais espaço para jogos modernos e arquivos sem perder velocidade".to_string(),
-            current_summary: format!("{} GB totais", total_storage_gb),
+            current_summary: format!("{} totais", format_storage_gb(total_storage_gb)),
             target_model: target.clone(),
             search_query: target.clone(),
             exact_part_number: None,
@@ -726,7 +799,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             install_guide: guides::storage_guide(true),
         });
     } else {
-        strengths.push(format!("Armazenamento rápido com {} GB.", total_storage_gb));
+        strengths.push(format!("Armazenamento rápido com {}.", format_storage_gb(total_storage_gb)));
     }
 
     let best_gpu = gpus.iter().max_by_key(|g| g.tier_score);

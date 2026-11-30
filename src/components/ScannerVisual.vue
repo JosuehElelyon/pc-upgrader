@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HardwareArt from './HardwareArt.vue'
+import { formatStorageGb } from '../utils/format'
 import type { ComponentCategory, HardwareProfile, ScanProgressEvent } from '../types/hardware'
 
 const props = defineProps<{
@@ -37,7 +38,7 @@ const shortMetric = (key: ComponentCategory): string => {
     case 'gpu':
       return props.profile.gpus[0] ? `${props.profile.gpus[0].vram_gb} GB VRAM` : 'Integrada'
     case 'storage':
-      return `${props.profile.storage.total_gb} GB`
+      return formatStorageGb(props.profile.storage.total_gb)
     default:
       return ''
   }

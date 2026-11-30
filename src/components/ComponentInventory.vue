@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HardwareArt from './HardwareArt.vue'
+import { formatStorageGb } from '../utils/format'
 import type { ComponentCategory, HardwareProfile, UpgradeabilityStatus } from '../types/hardware'
 
 defineProps<{
@@ -50,11 +51,21 @@ const statusLabel = (s: UpgradeabilityStatus) => {
           v-for="n in profile.ram.total_slots"
           :key="n"
           class="slot-pill"
-          :class="n <= profile.ram.used_slots ? 'slot-occupied' : 'slot-empty'"
+          :class="
+            n <= profile.ram.used_slots
+              ? 'slot-occupied'
+              : n === profile.ram.used_slots + 1 && profile.ram.used_slots === 1
+                ? 'slot-target'
+                : 'slot-empty'
+          "
         >
           <template v-if="profile.ram.sticks[n - 1]">
             <strong>{{ profile.ram.sticks[n - 1].capacity_gb }} GB</strong>
             <span>{{ profile.ram.sticks[n - 1].slot }}</span>
+          </template>
+          <template v-else-if="n === profile.ram.used_slots + 1 && profile.ram.used_slots === 1">
+            <strong>ENCAIXAR +1</strong>
+            <span>Dual Channel</span>
           </template>
           <template v-else>
             <strong>LIVRE</strong>
@@ -64,10 +75,23 @@ const statusLabel = (s: UpgradeabilityStatus) => {
       </div>
 
       <div v-if="profile.ram.sticks.length" class="stick-details">
-        <div v-for="(stick, idx) in profile.ram.sticks" :key="idx" class="stick-line">
-          <span>{{ stick.slot }} · {{ stick.manufacturer }}</span>
-          <code v-if="stick.part_number">{{ stick.part_number }}</code>
+        <div v-for="(stick, idx) in profile.ram.sticks" :key="idx" class="stick-card">
+          <div class="stick-line">
+            <strong>{{ stick.commercial_name }}</strong>
+            <code v-if="stick.part_number">{{ stick.part_number }}</code>
+          </div>
+          <div class="stick-meta">
+            <span>Slot físico: <strong>{{ stick.slot }}</strong></span>
+            <span>Rodando a: <strong>{{ stick.speed_mhz }} MHz</strong></span>
+            <span v-if="stick.rated_speed_mhz && stick.rated_speed_mhz > stick.speed_mhz" class="xmp-tip">
+              Suporta {{ stick.rated_speed_mhz }} MHz (ative EXPO/XMP)
+            </span>
+          </div>
         </div>
+      </div>
+
+      <div v-if="profile.ram.recommended_next_slot" class="next-slot-tip">
+        <strong>Onde instalar a 2ª memória:</strong> {{ profile.ram.recommended_next_slot }}
       </div>
 
       <p class="hw-note">{{ profile.ram.status_note }}</p>
@@ -145,11 +169,60 @@ const statusLabel = (s: UpgradeabilityStatus) => {
         </span>
       </div>
 
-      <div class="hw-main-value">{{ profile.storage.total_gb }} GB totais</div>
+      <div class="hw-main-value">{{ formatStorageGb(profile.storage.total_gb) }} totais</div>
       <div class="drive-list">
-        <div v-for="(d, idx) in profile.storage.drives" :key="idx" class="drive-row">
-          <span>{{ d.model }}</span>
-          <strong>{{ d.kind }} · {{ d.capacity_gb }} GB</strong>
+        <div v-for="(d, idx) in profile.storage.drives" :key="idx" class="drive-card">
+          <div class="drive-row">
+            <div>
+              <strong class="drive-model">{{ d.model }}</strong>
+              <span class="drive-tier">{{ d.kind }} · {{ d.pcie_gen }} · {{ d.tier_label }}</span>
+            </div>
+            <strong>{{ formatStorageGb(d.capacity_gb) }}</strong>
+          </div>
+
+          <div class="perf-compare">
+            <div class="perf-metric">
+              <div class="perf-label-row">
+                <span>Leitura: <strong>{{ d.read_mb_s.toLocaleString('pt-BR') }} MB/s</strong></span>
+                <span class="ref-text">Ref.: {{ d.reference_read_mb_s.toLocaleString('pt-BR') }} MB/s</span>
+              </div>
+              <div class="perf-track">
+                <div
+                  class="perf-fill perf-read"
+                  :style="{ width: `${Math.min(100, Math.round((d.read_mb_s / Math.max(1, d.reference_read_mb_s)) * 100))}%` }"
+                />
+              </div>
+            </div>
+
+            <div class="perf-metric">
+              <div class="perf-label-row">
+                <span>Escrita: <strong>{{ d.write_mb_s.toLocaleString('pt-BR') }} MB/s</strong></span>
+                <span class="ref-text">Ref.: {{ d.reference_write_mb_s.toLocaleString('pt-BR') }} MB/s</span>
+              </div>
+              <div class="perf-track">
+                <div
+                  class="perf-fill perf-write"
+                  :style="{ width: `${Math.min(100, Math.round((d.write_mb_s / Math.max(1, d.reference_write_mb_s)) * 100))}%` }"
+                />
+              </div>
+            </div>
+            <span class="ref-caption">Referência de comparação: {{ d.reference_label }}</span>
+          </div>
+
+          <div class="drive-pros-cons">
+            <div v-if="d.strengths.length" class="mini-box ok">
+              <strong>Pontos fortes</strong>
+              <ul>
+                <li v-for="(s, i) in d.strengths" :key="i">{{ s }}</li>
+              </ul>
+            </div>
+            <div v-if="d.weaknesses.length" class="mini-box warn">
+              <strong>Pontos fracos (Leitura / Escrita)</strong>
+              <ul>
+                <li v-for="(w, i) in d.weaknesses" :key="i">{{ w }}</li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -268,23 +341,194 @@ const statusLabel = (s: UpgradeabilityStatus) => {
   color: var(--text-secondary);
 }
 
+.slot-target {
+  background: var(--accent-soft);
+  border: 1px dashed var(--accent);
+  color: var(--accent);
+}
+
 .stick-details,
 .drive-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
   color: var(--text-secondary);
 }
 
-.stick-line,
+.stick-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stick-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.stick-line strong {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.stick-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+}
+
+.stick-meta strong {
+  color: var(--text-primary);
+}
+
+.xmp-tip {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.next-slot-tip {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.next-slot-tip strong {
+  color: var(--accent);
+}
+
+.drive-card {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .drive-row {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   gap: 10px;
-  padding: 8px 12px;
+}
+
+.drive-model {
+  display: block;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.drive-tier {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.perf-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.perf-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.perf-label-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+
+.perf-label-row strong {
+  color: var(--text-primary);
+}
+
+.ref-text {
+  color: var(--text-muted);
+}
+
+.perf-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+}
+
+.perf-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.perf-read {
+  background: var(--accent);
+}
+
+.perf-write {
+  background: var(--emerald);
+}
+
+.ref-caption {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.drive-pros-cons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mini-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.mini-box.ok {
+  background: var(--emerald-soft);
+  border: 1px solid rgba(52, 211, 153, 0.22);
+}
+
+.mini-box.ok strong {
+  color: var(--emerald);
+}
+
+.mini-box.warn {
+  background: var(--amber-soft);
+  border: 1px solid rgba(251, 191, 36, 0.24);
+}
+
+.mini-box.warn strong {
+  color: var(--amber);
+}
+
+.mini-box ul {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  color: var(--text-primary);
+}
+
+.mini-box li {
+  margin-bottom: 2px;
 }
 
 .stick-line code {

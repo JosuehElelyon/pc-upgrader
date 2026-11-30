@@ -2,6 +2,8 @@ pub mod analyzer;
 pub mod domain;
 pub mod guides;
 pub mod motherboard_db;
+pub mod ram_decoder;
+pub mod storage_perf;
 
 pub use analyzer::{analyze_hardware, build_store_links};
 pub use domain::*;
@@ -74,9 +76,25 @@ mod tests {
             .find(|r| r.id == "ram-add-matching")
             .expect("should recommend adding a matching RAM stick");
         assert_eq!(ram_add.action_kind, UpgradeActionKind::AddModule);
-        assert!(ram_add.target_model.contains("8GB DDR4 3200MHz DIMM"));
+        assert!(ram_add.target_model.contains("Kingston Fury Beast 8GB DDR4 3200MHz"));
         assert!(ram_add.compatibility_notes.iter().any(|n| n.contains("KF432C16BB/8")));
+        assert!(ram_add.compatibility_notes.iter().any(|n| n.contains("DIMM_A2")));
         assert_eq!(ram_add.store_links.len(), 5);
+    }
+
+    #[test]
+    fn decodes_xpg_ddr5_part_number_and_suggests_dual_channel_slot() {
+        let decoded = ram_decoder::decode_ram_stick(
+            "A-DATA Technology",
+            "AX5U5200C3816G-BLABK",
+            16,
+            "DDR5",
+            4800,
+            "DIMM",
+        );
+        assert!(decoded.commercial_name.contains("XPG Lancer Blade 16GB DDR5 5200MHz CL38"));
+        assert_eq!(decoded.rated_mhz, Some(5200));
+        assert_eq!(decoded.cas_latency, Some(38));
     }
 
     #[test]
