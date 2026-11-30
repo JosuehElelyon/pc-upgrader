@@ -5,7 +5,9 @@ import type {
   HardwareProfile,
   MarketListing,
   ParsedManualExcerpt,
-  ScanProgressEvent
+  ScanProgressEvent,
+  UpdateInfo,
+  UpdateProgressEvent
 } from '../types/hardware'
 
 const isTauriEnv = (): boolean =>
@@ -296,6 +298,36 @@ export async function parseManualPdf(fileName: string, bytes: number[]): Promise
     cpu_lines: ['Supports AMD Ryzen 7000 / 8000 / 9000 Series'],
     storage_lines: ['2x M.2 NVMe PCIe 4.0 x4 Slots'],
     total_chars: bytes.length
+  }
+}
+
+export async function listenUpdateProgress(
+  callback: (ev: UpdateProgressEvent) => void
+): Promise<UnlistenFn> {
+  if (!isTauriEnv()) {
+    return () => {}
+  }
+  return listen<UpdateProgressEvent>('update-progress', (event) => {
+    callback(event.payload)
+  })
+}
+
+export async function checkUpdate(): Promise<UpdateInfo> {
+  if (isTauriEnv()) {
+    return invoke<UpdateInfo>('check_update')
+  }
+  return {
+    available: false,
+    version: '1.1.0',
+    current: '1.1.0-web',
+    notes: '',
+    download_url: ''
+  }
+}
+
+export async function installUpdate(downloadUrl: string): Promise<void> {
+  if (isTauriEnv()) {
+    await invoke('install_update', { downloadUrl })
   }
 }
 

@@ -202,3 +202,17 @@ export interface AiConfigStatus {
   provider: string
   has_key: boolean
 }
+
+export interface UpdateInfo {
+  available: boolean
+  version: string
+  current: string
+  notes: string
+  download_url: string
+}
+
+export interface UpdateProgressEvent {
+  stage: string
+  percent: number
+  detail: string
+}

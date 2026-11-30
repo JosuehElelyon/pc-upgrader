@@ -4,6 +4,7 @@ mod ai;
 mod manual_pdf;
 mod market;
 mod scanner;
+mod updater;
 
 use hardware_core::{HardwareProfile, MarketListing, ParsedManualExcerpt};
 use std::process::Command;
@@ -81,6 +82,8 @@ fn main() {
             save_ai_config,
             ask_ai_advisor,
             parse_manual_pdf,
+            updater::check_update,
+            updater::install_update,
             get_app_version
         ])
         .run(tauri::generate_context!())
