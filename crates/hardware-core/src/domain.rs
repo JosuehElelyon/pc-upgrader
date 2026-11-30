@@ -236,6 +236,58 @@ pub struct UpgradeRecommendation {
     pub install_guide: InstallGuide,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompatibleTier {
+    Padrao,
+    Ideal,
+    TopoDeLinha,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompatibleItem {
+    pub id: String,
+    pub category: ComponentCategory,
+    pub tier: CompatibleTier,
+    pub name: String,
+    pub specs: String,
+    pub why_compatible: String,
+    pub search_query: String,
+    pub estimated_price_brl: String,
+    pub store_links: Vec<StoreLink>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManualSpecSummary {
+    pub chipset_detected: String,
+    pub socket: String,
+    pub supported_cpu_generations: String,
+    pub ram_generation: String,
+    pub ram_form_factor: String,
+    pub ram_max_gb: u32,
+    pub ram_slots: u32,
+    pub ram_supported_speeds_mhz: Vec<String>,
+    pub ram_sweet_spot: String,
+    pub pcie_gpu_spec: String,
+    pub m2_storage_spec: String,
+    pub manual_search_url: String,
+    pub qvl_search_url: String,
+    pub bios_search_url: String,
+    pub notes: Vec<String>,
+    pub compatible_items: Vec<CompatibleItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ParsedManualExcerpt {
+    pub file_name: String,
+    pub detected_frequencies: Vec<String>,
+    pub detected_max_ram: Option<String>,
+    pub ram_lines: Vec<String>,
+    pub cpu_lines: Vec<String>,
+    pub storage_lines: Vec<String>,
+    pub total_chars: usize,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HardwareProfile {
     pub hostname: String,
@@ -250,6 +302,7 @@ pub struct HardwareProfile {
     pub bottlenecks: Vec<String>,
     pub strengths: Vec<String>,
     pub recommendations: Vec<UpgradeRecommendation>,
+    pub manual_spec: ManualSpecSummary,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

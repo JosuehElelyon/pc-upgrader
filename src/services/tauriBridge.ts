@@ -4,6 +4,7 @@ import type {
   AiConfigStatus,
   HardwareProfile,
   MarketListing,
+  ParsedManualExcerpt,
   ScanProgressEvent
 } from '../types/hardware'
 
@@ -172,7 +173,37 @@ const MOCK_PROFILE: HardwareProfile = {
         ]
       }
     }
-  ]
+  ],
+  manual_spec: {
+    chipset_detected: 'B450',
+    socket: 'AM4',
+    supported_cpu_generations: 'AMD Ryzen Série 3000, 4000G e 5000 (BIOS atualizada)',
+    ram_generation: 'DDR4',
+    ram_form_factor: 'DIMM',
+    ram_max_gb: 128,
+    ram_slots: 4,
+    ram_supported_speeds_mhz: ['2666 MHz (JEDEC)', '3200 MHz (XMP/DOCP — Ideal)', '3600 MHz (OC)'],
+    ram_sweet_spot: '2x16GB (32GB) DDR4 3200MHz CL16 DIMM',
+    pcie_gpu_spec: 'PCIe 3.0 / 4.0 x16',
+    m2_storage_spec: 'Slot M.2 NVMe PCIe 3.0 x4 (2280) + SATA III',
+    manual_search_url: 'https://www.google.com/search?q=ASUS+PRIME+B450M+manual+pdf',
+    qvl_search_url: 'https://www.google.com/search?q=ASUS+PRIME+B450M+QVL+memory',
+    bios_search_url: 'https://www.google.com/search?q=ASUS+PRIME+B450M+BIOS+download',
+    notes: ['Chipset B450 identificado (Socket AM4).'],
+    compatible_items: [
+      {
+        id: 'mock-ram-ideal',
+        category: 'ram',
+        tier: 'ideal',
+        name: 'Kit 32GB (2x16GB) DDR4 3200MHz CL16 DIMM',
+        specs: '32GB Dual Channel · 3200MHz · XMP',
+        why_compatible: 'Melhor equilíbrio de estabilidade e preço para B450.',
+        search_query: 'Memoria RAM 32GB 2x16GB DDR4 3200MHz',
+        estimated_price_brl: 'R$ 390 – R$ 560',
+        store_links: [{ store_name: 'KaBuM!', url: 'https://www.kabum.com.br/busca/Memoria%20RAM%2032GB%20DDR4' }]
+      }
+    ]
+  }
 }
 
 export async function listenScanProgress(
@@ -251,6 +282,21 @@ export async function askAiAdvisor(profile: HardwareProfile, question: string): 
     return invoke<string>('ask_ai_advisor', { profile, question })
   }
   return `Análise simulada para ${profile.hostname}: para a pergunta "${question}", recomendamos começar ativando Dual Channel na RAM e instalando um SSD NVMe.`
+}
+
+export async function parseManualPdf(fileName: string, bytes: number[]): Promise<ParsedManualExcerpt> {
+  if (isTauriEnv()) {
+    return invoke<ParsedManualExcerpt>('parse_manual_pdf', { fileName, bytes })
+  }
+  return {
+    file_name: fileName,
+    detected_frequencies: ['4800 MHz', '5600 MHz', '6000 MHz', '6400 MHz'],
+    detected_max_ram: '128 GB',
+    ram_lines: ['Dual Channel DDR5 up to 6400+ MHz (EXPO / XMP)'],
+    cpu_lines: ['Supports AMD Ryzen 7000 / 8000 / 9000 Series'],
+    storage_lines: ['2x M.2 NVMe PCIe 4.0 x4 Slots'],
+    total_chars: bytes.length
+  }
 }
 
 export async function getAppVersion(): Promise<string> {

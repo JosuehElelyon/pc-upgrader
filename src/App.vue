@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import AiAdvisorModal from './components/AiAdvisorModal.vue'
 import ComponentInventory from './components/ComponentInventory.vue'
 import InstallGuideModal from './components/InstallGuideModal.vue'
+import MotherboardManual from './components/MotherboardManual.vue'
 import ScannerVisual from './components/ScannerVisual.vue'
 import UpgradeAdvisor from './components/UpgradeAdvisor.vue'
 import { getAppVersion, listenScanProgress, scanHardware } from './services/tauriBridge'
@@ -17,7 +18,7 @@ const scanning = ref(false)
 const progress = ref<ScanProgressEvent | null>(null)
 const profile = ref<HardwareProfile | null>(null)
 const errorText = ref('')
-const activeTab = ref<'upgrades' | 'inventory'>('upgrades')
+const activeTab = ref<'upgrades' | 'inventory' | 'manual'>('upgrades')
 const categoryFilter = ref<ComponentCategory | null>(null)
 const activeGuide = ref<InstallGuide | null>(null)
 const showAiModal = ref(false)
@@ -48,7 +49,7 @@ async function runScan() {
 
 function handleSelectZone(zone: ComponentCategory) {
   if (zone === 'motherboard') {
-    activeTab.value = 'inventory'
+    activeTab.value = 'manual'
     return
   }
   categoryFilter.value = zone
@@ -118,6 +119,13 @@ onUnmounted(() => {
         >
           Peças Físicas Detectadas
         </button>
+        <button
+          class="nav-tab"
+          :class="{ active: activeTab === 'manual' }"
+          @click="activeTab = 'manual'"
+        >
+          Manual & Compatibilidade
+        </button>
       </nav>
 
       <main>
@@ -129,9 +137,13 @@ onUnmounted(() => {
           @open-guide="(g) => (activeGuide = g)"
         />
         <ComponentInventory
-          v-else
+          v-else-if="activeTab === 'inventory'"
           :profile="profile"
           @focus-category="handleSelectZone"
+        />
+        <MotherboardManual
+          v-else
+          :profile="profile"
         />
       </main>
     </template>

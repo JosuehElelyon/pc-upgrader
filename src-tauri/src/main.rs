@@ -1,10 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ai;
+mod manual_pdf;
 mod market;
 mod scanner;
 
-use hardware_core::{HardwareProfile, MarketListing};
+use hardware_core::{HardwareProfile, MarketListing, ParsedManualExcerpt};
 use std::process::Command;
 use tauri::{AppHandle, Manager};
 
@@ -53,6 +54,13 @@ async fn ask_ai_advisor(profile: HardwareProfile, question: String) -> Result<St
 }
 
 #[tauri::command]
+async fn parse_manual_pdf(file_name: String, bytes: Vec<u8>) -> Result<ParsedManualExcerpt, String> {
+    tokio::task::spawn_blocking(move || manual_pdf::extract_from_pdf_bytes(&file_name, &bytes))
+        .await
+        .map_err(|e| format!("Erro interno ao ler PDF: {}", e))?
+}
+
+#[tauri::command]
 fn get_app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
@@ -72,6 +80,7 @@ fn main() {
             get_ai_config,
             save_ai_config,
             ask_ai_advisor,
+            parse_manual_pdf,
             get_app_version
         ])
         .run(tauri::generate_context!())

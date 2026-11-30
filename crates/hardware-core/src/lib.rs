@@ -1,9 +1,11 @@
 pub mod analyzer;
 pub mod domain;
 pub mod guides;
+pub mod motherboard_db;
 
 pub use analyzer::{analyze_hardware, build_store_links};
 pub use domain::*;
+pub use motherboard_db::{build_motherboard_manual_spec, parse_manual_text};
 
 #[cfg(test)]
 mod tests {
@@ -155,5 +157,35 @@ mod tests {
         assert_eq!(links.len(), 5);
         assert!(links[0].url.starts_with("https://lista.mercadolivre.com.br/"));
         assert!(links[1].url.contains("kabum.com.br"));
+    }
+
+    #[test]
+    fn manual_spec_detects_b650_and_parses_pdf_text() {
+        let mb = MotherboardInfo {
+            manufacturer: "MAXSUN".to_string(),
+            model: "MS-Challenger B650M".to_string(),
+            bios_version: "1.0".to_string(),
+            socket: "AM5".to_string(),
+            memory_generation: "DDR5".to_string(),
+            memory_form_factor: "DIMM".to_string(),
+            total_ram_slots: 4,
+            used_ram_slots: 1,
+            free_ram_slots: 3,
+            max_ram_gb: 128,
+            supports_nvme_likely: true,
+            status: UpgradeabilityStatus::Trocavel,
+        };
+        let spec = build_motherboard_manual_spec(&mb, &FormFactor::Desktop);
+        assert_eq!(spec.chipset_detected, "B650");
+        assert!(spec.compatible_items.iter().any(|i| i.name.contains("9800X3D")));
+        assert!(spec.compatible_items.iter().any(|i| i.name.contains("6000MHz")));
+
+        let sample_pdf = "Supports Dual Channel DDR5 4800MHz / 5600MHz / 6400 MHz EXPO up to 192GB\nSupports AMD Ryzen 7000 and 9000 Series Processors\n2x M.2 NVMe PCIe 4.0 x4 slots";
+        let parsed = parse_manual_text("manual-b650m.pdf", sample_pdf);
+        assert_eq!(parsed.detected_max_ram.as_deref(), Some("192 GB"));
+        assert!(parsed.detected_frequencies.contains(&"6400 MHz".to_string()));
+        assert!(!parsed.ram_lines.is_empty());
+        assert!(!parsed.cpu_lines.is_empty());
+        assert!(!parsed.storage_lines.is_empty());
     }
 }

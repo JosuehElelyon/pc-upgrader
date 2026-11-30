@@ -122,6 +122,49 @@ export interface UpgradeRecommendation {
   install_guide: InstallGuide
 }
 
+export type CompatibleTier = 'padrao' | 'ideal' | 'topo_de_linha'
+
+export interface CompatibleItem {
+  id: string
+  category: ComponentCategory
+  tier: CompatibleTier
+  name: string
+  specs: string
+  why_compatible: string
+  search_query: string
+  estimated_price_brl: string
+  store_links: StoreLink[]
+}
+
+export interface ManualSpecSummary {
+  chipset_detected: string
+  socket: string
+  supported_cpu_generations: string
+  ram_generation: string
+  ram_form_factor: string
+  ram_max_gb: number
+  ram_slots: number
+  ram_supported_speeds_mhz: string[]
+  ram_sweet_spot: string
+  pcie_gpu_spec: string
+  m2_storage_spec: string
+  manual_search_url: string
+  qvl_search_url: string
+  bios_search_url: string
+  notes: string[]
+  compatible_items: CompatibleItem[]
+}
+
+export interface ParsedManualExcerpt {
+  file_name: string
+  detected_frequencies: string[]
+  detected_max_ram: string | null
+  ram_lines: string[]
+  cpu_lines: string[]
+  storage_lines: string[]
+  total_chars: number
+}
+
 export interface HardwareProfile {
   hostname: string
   os_name: string
@@ -135,6 +178,7 @@ export interface HardwareProfile {
   bottlenecks: string[]
   strengths: string[]
   recommendations: UpgradeRecommendation[]
+  manual_spec: ManualSpecSummary
 }
 
 export interface ScanProgressEvent {

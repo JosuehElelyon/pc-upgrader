@@ -895,6 +895,8 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
         UpgradePriority::Baixa => 2,
     });
 
+    let manual_spec = crate::motherboard_db::build_motherboard_manual_spec(&motherboard, &form_factor);
+
     HardwareProfile {
         hostname: if raw.hostname.trim().is_empty() {
             "Meu Computador".to_string()
@@ -916,5 +918,6 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
         bottlenecks,
         strengths,
         recommendations,
+        manual_spec,
     }
 }
