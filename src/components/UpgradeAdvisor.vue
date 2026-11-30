@@ -42,14 +42,17 @@ const filtered = computed(() => {
 const formatBrl = (val: number) =>
   val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
-async function fetchLiveOffers(rec: UpgradeRecommendation) {
+async function fetchLiveOffers(rec: UpgradeRecommendation, customQuery?: string) {
   loadingIds[rec.id] = true
   errorIds[rec.id] = ''
   try {
-    const items = await searchMarket(rec.search_query)
+    const query = customQuery || rec.search_query
+    const items = await searchMarket(query)
     listingsById[rec.id] = items
     if (!items.length) {
-      errorIds[rec.id] = 'Nenhuma oferta direta retornada agora. Use os botões das lojas abaixo.'
+      errorIds[rec.id] = customQuery
+        ? `Modelo exato (${customQuery}) sem estoque no catálogo agora. Clique em "Buscar Compatíveis" ou use os botões das lojas abaixo.`
+        : 'Nenhuma oferta direta retornada agora. Use os botões das lojas abaixo.'
     }
   } catch (err) {
     errorIds[rec.id] = String(err)
@@ -135,6 +138,15 @@ async function openUrl(url: string) {
             @click="fetchLiveOffers(rec)"
           >
             {{ loadingIds[rec.id] ? 'Buscando ofertas...' : 'Buscar Preços ao Vivo' }}
+          </button>
+
+          <button
+            v-if="rec.exact_part_number"
+            class="btn"
+            :disabled="loadingIds[rec.id]"
+            @click="fetchLiveOffers(rec, rec.exact_part_number)"
+          >
+            Buscar Idêntico ({{ rec.exact_part_number }})
           </button>
 
           <button class="btn btn-emerald" @click="emit('open-guide', rec.install_guide)">

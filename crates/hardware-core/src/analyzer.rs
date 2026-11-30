@@ -554,7 +554,12 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                     stick.capacity_gb, stick.generation, active_speed_mhz, free_slots
                 ),
                 target_model: target.clone(),
-                search_query: target.clone(),
+                search_query: format!("Memoria RAM {}GB {} {}", stick.capacity_gb, stick.generation, stick.form_factor),
+                exact_part_number: if stick.part_number.is_empty() {
+                    None
+                } else {
+                    Some(stick.part_number.clone())
+                },
                 compatibility_notes: notes,
                 estimated_gain: "+15% a +30% em jogos e multitarefa".to_string(),
                 estimated_price_brl: if stick.generation == "DDR5" {
@@ -587,7 +592,8 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                     total_ram_gb, used_slots, total_slots
                 ),
                 target_model: target.clone(),
-                search_query: target.clone(),
+                search_query: format!("Memoria RAM {}GB {} {}", add_size, ram_gen, ram_ff),
+                exact_part_number: None,
                 compatibility_notes: vec![
                     format!("Compatível com geração {} e formato {}.", ram_gen, ram_ff),
                     format!("Frequência recomendada: {} MHz ou superior.", active_speed_mhz),
@@ -620,7 +626,8 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                 subtitle: "Ideal para jogos AAA, máquinas virtuais, edição de vídeo e IA local".to_string(),
                 current_summary: format!("{}GB {} {}MHz", total_ram_gb, ram_gen, active_speed_mhz),
                 target_model: target.clone(),
-                search_query: format!("Memoria RAM 32GB 2x16GB {} {}MHz {}", ram_gen, kit_speed, ram_ff),
+                search_query: format!("Memoria RAM 32GB 2x16GB {} {}", ram_gen, ram_ff),
+                exact_part_number: None,
                 compatibility_notes: vec![
                     format!("Substitui os pentes atuais por kit pareado {} {}.", ram_gen, ram_ff),
                     format!("Suportado pelo limite de {} GB da placa-mãe.", max_ram_gb),
@@ -661,6 +668,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             current_summary: format!("{} GB apenas em HDD", total_storage_gb),
             target_model: target.clone(),
             search_query: target.clone(),
+            exact_part_number: None,
             compatibility_notes: vec![
                 if is_nvme {
                     "Verifique visualmente se a placa-mãe tem conector M.2 livre (padrão 2280).".to_string()
@@ -686,6 +694,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             current_summary: format!("{} GB (SSD SATA sem NVMe)", total_storage_gb),
             target_model: target.clone(),
             search_query: "SSD 1TB NVMe M.2 2280".to_string(),
+            exact_part_number: None,
             compatibility_notes: vec![
                 "Formato padrão M.2 2280 compatível com PCIe 3.0 e PCIe 4.0.".to_string(),
                 "Pode trabalhar em conjunto com seu SSD SATA atual.".to_string(),
@@ -707,6 +716,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             current_summary: format!("{} GB totais", total_storage_gb),
             target_model: target.clone(),
             search_query: target.clone(),
+            exact_part_number: None,
             compatibility_notes: vec![
                 "Confira se há um segundo slot M.2 livre na placa-mãe; se não houver, use SSD SATA 2.5\" ou clone para o novo NVMe.".to_string(),
             ],
@@ -748,6 +758,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                     current_summary: format!("{} ({:.0} GB VRAM)", gpu.name, gpu.vram_gb),
                     target_model: target,
                     search_query: query.clone(),
+                    exact_part_number: None,
                     compatibility_notes: vec![
                         "Usa slot PCIe x16 padrão da placa-mãe.".to_string(),
                         "Requer fonte real de pelo menos 500W–550W 80 Plus com conector PCIe 8 pinos.".to_string(),
@@ -770,6 +781,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
                     current_summary: format!("{} ({:.0} GB VRAM)", gpu.name, gpu.vram_gb),
                     target_model: "RTX 4070 Super 12GB ou RX 7800 XT 16GB".to_string(),
                     search_query: query.clone(),
+                    exact_part_number: None,
                     compatibility_notes: vec![
                         "Recomendado fonte de 650W ou 750W 80 Plus Gold.".to_string(),
                         "Verifique comprimento máximo de GPU suportado pelo seu gabinete.".to_string(),
@@ -835,6 +847,7 @@ pub fn analyze_hardware(raw: RawHardwareScan) -> HardwareProfile {
             current_summary: format!("{} ({} núcleos / {} threads)", cpu.name, cpu.cores, cpu.threads),
             target_model: target_cpu.to_string(),
             search_query: query.to_string(),
+            exact_part_number: None,
             compatibility_notes: vec![
                 format!("Socket detectado: {}.", socket),
                 "Atualize a BIOS da placa-mãe antes de remover o processador antigo.".to_string(),

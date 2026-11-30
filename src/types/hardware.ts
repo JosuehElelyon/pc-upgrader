@@ -114,6 +114,7 @@ export interface UpgradeRecommendation {
   current_summary: string
   target_model: string
   search_query: string
+  exact_part_number?: string | null
   compatibility_notes: string[]
   estimated_gain: string
   estimated_price_brl: string

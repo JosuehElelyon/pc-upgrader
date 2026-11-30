@@ -228,6 +228,7 @@ pub struct UpgradeRecommendation {
     pub current_summary: String,
     pub target_model: String,
     pub search_query: String,
+    pub exact_part_number: Option<String>,
     pub compatibility_notes: Vec<String>,
     pub estimated_gain: String,
     pub estimated_price_brl: String,
