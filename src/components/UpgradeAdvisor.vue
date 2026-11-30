@@ -51,7 +51,7 @@ async function fetchLiveOffers(rec: UpgradeRecommendation, customQuery?: string)
     listingsById[rec.id] = items
     if (!items.length) {
       errorIds[rec.id] = customQuery
-        ? `Modelo exato (${customQuery}) sem estoque no catálogo agora. Clique em "Buscar Compatíveis" ou use os botões das lojas abaixo.`
+        ? `Modelo exato (${customQuery}) está sem estoque no catálogo KaBuM! agora. Use "Buscar Preços ao Vivo" para modelos compatíveis ou pesquise o código nas lojas.`
         : 'Nenhuma oferta direta retornada agora. Use os botões das lojas abaixo.'
     }
   } catch (err) {

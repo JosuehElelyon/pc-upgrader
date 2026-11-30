@@ -53,19 +53,28 @@ struct KabumMarketplace {
     seller_name: String,
 }
 
-async fn query_kabum(client: &reqwest::Client, query: &str) -> Result<Vec<MarketListing>, String> {
+async fn query_kabum(
+    client: &reqwest::Client,
+    query: &str,
+    wants_desktop_dimm: bool,
+    wants_notebook_sodimm: bool,
+) -> Result<Vec<MarketListing>, String> {
     let resp = client
         .get("https://servicespub.prod.api.aws.grupokabum.com.br/catalog/v2/products")
         .query(&[
             ("query", query),
             ("page_number", "1"),
-            ("page_size", "12"),
+            ("page_size", "24"),
             ("facet_filters", ""),
             ("sort", "most_searched"),
         ])
         .send()
         .await
         .map_err(|e| format!("Falha ao consultar catálogo KaBuM!: {}", e))?;
+
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(Vec::new());
+    }
 
     if !resp.status().is_success() {
         return Err(format!("Catálogo online retornou HTTP {}", resp.status().as_u16()));
@@ -80,6 +89,16 @@ async fn query_kabum(client: &reqwest::Client, query: &str) -> Result<Vec<Market
         .data
         .into_iter()
         .filter(|p| p.attributes.available && !p.attributes.title.trim().is_empty())
+        .filter(|p| {
+            let t = p.attributes.title.to_uppercase();
+            if wants_desktop_dimm && (t.contains("NOTEBOOK") || t.contains("SO-DIMM") || t.contains("SODIMM")) {
+                return false;
+            }
+            if wants_notebook_sodimm && !t.contains("NOTEBOOK") && !t.contains("SO-DIMM") && !t.contains("SODIMM") {
+                return false;
+            }
+            true
+        })
         .filter_map(|p| {
             let price = if p.attributes.price_with_discount > 0.0 {
                 p.attributes.price_with_discount
@@ -136,7 +155,14 @@ pub async fn search_live_listings(query: &str) -> Result<Vec<MarketListing>, Str
         .build()
         .map_err(|e| format!("Erro ao criar cliente HTTP: {}", e))?;
 
-    let primary = query_kabum(&client, query).await?;
+    let query_upper = query.to_uppercase();
+    let wants_desktop_dimm = query_upper.contains("DIMM")
+        && !query_upper.contains("SO-DIMM")
+        && !query_upper.contains("SODIMM");
+    let wants_notebook_sodimm =
+        query_upper.contains("SO-DIMM") || query_upper.contains("SODIMM");
+
+    let primary = query_kabum(&client, query, wants_desktop_dimm, wants_notebook_sodimm).await?;
     if !primary.is_empty() {
         return Ok(primary);
     }
@@ -149,7 +175,7 @@ pub async fn search_live_listings(query: &str) -> Result<Vec<MarketListing>, Str
         .join(" ");
 
     if !simplified.is_empty() && simplified != query {
-        return query_kabum(&client, &simplified).await;
+        return query_kabum(&client, &simplified, wants_desktop_dimm, wants_notebook_sodimm).await;
     }
 
     Ok(Vec::new())
